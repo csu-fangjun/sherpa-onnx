@@ -924,6 +924,86 @@ type
   function SherpaOnnxGetGitDate(): AnsiString;
   function SherpaOnnxGetOnnxruntimeVersionStr(): AnsiString;
 
+type
+  TSherpaOnnxOfflineMachineTranslationVoxNexusModelConfig = record
+    Encoder: AnsiString;
+    Decoder: AnsiString;
+    Tokenizer: AnsiString;
+  end;
+
+  TSherpaOnnxOfflineMachineTranslationModelConfig = record
+    VoxNexus: TSherpaOnnxOfflineMachineTranslationVoxNexusModelConfig;
+    NumThreads: Integer;
+    Provider: AnsiString;
+    Debug: Integer;
+  end;
+
+  TSherpaOnnxOfflineMachineTranslationConfig = record
+    Model: TSherpaOnnxOfflineMachineTranslationModelConfig;
+    SourceLanguage: AnsiString;
+    TargetLanguage: AnsiString;
+    MaxSourceTokens: Integer;
+    MaxNewTokens: Integer;
+    SplitText: Integer;
+  end;
+
+  { Callback chunk pointers are borrowed and valid only during the callback.
+    Result chunk pointers are owned by the result returned from GetResult. }
+  TSherpaOnnxOfflineTranslationChunkResult = record
+    SourceBegin: Int64;
+    SourceEnd: Int64;
+    SourceText: PAnsiChar;
+    Text: PAnsiChar;
+    TokenIds: PInt64;
+    NumTokenIds: cint32;
+    InputTokens: Int64;
+    GeneratedTokens: Int64;
+    FinishReason: PAnsiChar;
+  end;
+  PSherpaOnnxOfflineTranslationChunkResult =
+    ^TSherpaOnnxOfflineTranslationChunkResult;
+
+  { All pointers in this result are owned and released by DestroyResult. }
+  TSherpaOnnxOfflineTranslationResult = record
+    Text: PAnsiChar;
+    SourceLanguage: PAnsiChar;
+    TargetLanguage: PAnsiChar;
+    Chunks: PSherpaOnnxOfflineTranslationChunkResult;
+    NumChunks: cint32;
+    InputTokens: Int64;
+    GeneratedTokens: Int64;
+    Complete: cint32;
+    Cancelled: cint32;
+    Error: PAnsiChar;
+  end;
+  PSherpaOnnxOfflineTranslationResult = ^TSherpaOnnxOfflineTranslationResult;
+
+  { Return 0 to stop before the next chunk. Chunk and its pointer fields are
+    valid only for this call; copy any data that must outlive the callback. }
+  TSherpaOnnxOfflineMachineTranslationCallback = function(
+    Chunk: PSherpaOnnxOfflineTranslationChunkResult; Progress: Single;
+    UserData: Pointer): cint32; cdecl;
+
+  TSherpaOnnxOfflineMachineTranslation = class
+  private
+    Handle: Pointer;
+  public
+    constructor Create(const Config: TSherpaOnnxOfflineMachineTranslationConfig);
+    destructor Destroy; override;
+    function CreateStream: Pointer;
+    procedure DestroyStream(Stream: Pointer);
+    procedure SetSourceText(Stream: Pointer; Text: AnsiString);
+    procedure SetOption(Stream: Pointer; Key: AnsiString; Value: AnsiString);
+    function HasOption(Stream: Pointer; Key: AnsiString): Boolean;
+    function GetOption(Stream: Pointer; Key: AnsiString): AnsiString;
+    procedure TranslateStream(Stream: Pointer;
+      Callback: TSherpaOnnxOfflineMachineTranslationCallback = nil;
+      UserData: Pointer = nil);
+    function GetResultAsJson(Stream: Pointer): AnsiString;
+    function GetResult(Stream: Pointer): PSherpaOnnxOfflineTranslationResult;
+    procedure DestroyResult(Result: PSherpaOnnxOfflineTranslationResult);
+  end;
+
 implementation
 
 uses
@@ -983,6 +1063,146 @@ const
      SherpaOnnxLibName = 'sherpa-onnx-c-api';
      {$linklib sherpa-onnx-c-api}
   {$endif}
+
+
+
+type
+  TCOfflineMachineTranslationVoxNexus = record
+    Encoder, Decoder, Tokenizer: PAnsiChar;
+  end;
+  TCOfflineMachineTranslationModel = record
+    VoxNexus: TCOfflineMachineTranslationVoxNexus;
+    NumThreads: cint32;
+    Provider: PAnsiChar;
+    Debug: cint32;
+  end;
+  TCOfflineMachineTranslationConfig = record
+    Model: TCOfflineMachineTranslationModel;
+    SourceLanguage, TargetLanguage: PAnsiChar;
+    MaxSourceTokens, MaxNewTokens, SplitText: cint32;
+  end;
+  PCOfflineMachineTranslationConfig = ^TCOfflineMachineTranslationConfig;
+
+function SherpaOnnxCreateOfflineMachineTranslation(
+  Config: PCOfflineMachineTranslationConfig): Pointer; cdecl; external SherpaOnnxLibName;
+procedure SherpaOnnxDestroyOfflineMachineTranslation(Translator: Pointer); cdecl; external SherpaOnnxLibName;
+function SherpaOnnxOfflineMachineTranslationCreateStream(Translator: Pointer): Pointer; cdecl; external SherpaOnnxLibName;
+procedure SherpaOnnxOfflineMachineTranslationDestroyStream(Stream: Pointer); cdecl; external SherpaOnnxLibName;
+procedure SherpaOnnxOfflineTextStreamSetSourceText(Stream: Pointer; Text: PAnsiChar); cdecl; external SherpaOnnxLibName;
+procedure SherpaOnnxOfflineTextStreamSetOption(Stream: Pointer; Key, Value: PAnsiChar); cdecl; external SherpaOnnxLibName;
+function SherpaOnnxOfflineTextStreamGetOption(Stream: Pointer; Key: PAnsiChar): PAnsiChar; cdecl; external SherpaOnnxLibName;
+function SherpaOnnxOfflineTextStreamHasOption(Stream: Pointer; Key: PAnsiChar): cint32; cdecl; external SherpaOnnxLibName;
+procedure SherpaOnnxOfflineMachineTranslationTranslateStream(Translator, Stream: Pointer; Callback: TSherpaOnnxOfflineMachineTranslationCallback; UserData: Pointer); cdecl; external SherpaOnnxLibName;
+function SherpaOnnxOfflineMachineTranslationGetResultAsJson(Stream: Pointer): PAnsiChar; cdecl; external SherpaOnnxLibName;
+function SherpaOnnxOfflineMachineTranslationGetResult(Stream: Pointer): PSherpaOnnxOfflineTranslationResult; cdecl; external SherpaOnnxLibName;
+procedure SherpaOnnxOfflineMachineTranslationDestroyResult(Result: PSherpaOnnxOfflineTranslationResult); cdecl; external SherpaOnnxLibName;
+procedure SherpaOnnxOfflineMachineTranslationFreeText(Text: PAnsiChar); cdecl; external SherpaOnnxLibName;
+
+
+constructor TSherpaOnnxOfflineMachineTranslation.Create(
+  const Config: TSherpaOnnxOfflineMachineTranslationConfig);
+var
+  C: TCOfflineMachineTranslationConfig;
+begin
+  C := Default(TCOfflineMachineTranslationConfig);
+  C.Model.VoxNexus.Encoder := PAnsiChar(Config.Model.VoxNexus.Encoder);
+  C.Model.VoxNexus.Decoder := PAnsiChar(Config.Model.VoxNexus.Decoder);
+  C.Model.VoxNexus.Tokenizer := PAnsiChar(Config.Model.VoxNexus.Tokenizer);
+  C.Model.NumThreads := Config.Model.NumThreads;
+  C.Model.Provider := PAnsiChar(Config.Model.Provider);
+  C.Model.Debug := Config.Model.Debug;
+  C.SourceLanguage := PAnsiChar(Config.SourceLanguage);
+  C.TargetLanguage := PAnsiChar(Config.TargetLanguage);
+  C.MaxSourceTokens := Config.MaxSourceTokens;
+  C.MaxNewTokens := Config.MaxNewTokens;
+  C.SplitText := Config.SplitText;
+  Handle := SherpaOnnxCreateOfflineMachineTranslation(@C);
+end;
+
+destructor TSherpaOnnxOfflineMachineTranslation.Destroy;
+begin
+  if Handle <> nil then
+    SherpaOnnxDestroyOfflineMachineTranslation(Handle);
+  Handle := nil;
+end;
+
+function TSherpaOnnxOfflineMachineTranslation.CreateStream: Pointer;
+begin
+  Result := SherpaOnnxOfflineMachineTranslationCreateStream(Handle);
+end;
+
+procedure TSherpaOnnxOfflineMachineTranslation.TranslateStream(Stream: Pointer;
+  Callback: TSherpaOnnxOfflineMachineTranslationCallback; UserData: Pointer);
+begin
+  SherpaOnnxOfflineMachineTranslationTranslateStream(Handle, Stream, Callback,
+    UserData);
+end;
+
+procedure TSherpaOnnxOfflineMachineTranslation.SetSourceText(
+  Stream: Pointer; Text: AnsiString);
+begin
+  SherpaOnnxOfflineTextStreamSetSourceText(Stream, PAnsiChar(Text));
+end;
+
+procedure TSherpaOnnxOfflineMachineTranslation.DestroyStream(Stream: Pointer);
+begin
+  SherpaOnnxOfflineMachineTranslationDestroyStream(Stream);
+end;
+
+procedure TSherpaOnnxOfflineMachineTranslation.SetOption(
+  Stream: Pointer; Key: AnsiString; Value: AnsiString);
+begin
+  SherpaOnnxOfflineTextStreamSetOption(Stream, PAnsiChar(Key), PAnsiChar(Value));
+end;
+
+function TSherpaOnnxOfflineMachineTranslation.HasOption(Stream: Pointer;
+  Key: AnsiString): Boolean;
+begin
+  Result := SherpaOnnxOfflineTextStreamHasOption(Stream, PAnsiChar(Key)) <> 0;
+end;
+
+function TSherpaOnnxOfflineMachineTranslation.GetOption(Stream: Pointer;
+  Key: AnsiString): AnsiString;
+var
+  Value: PAnsiChar;
+begin
+  Value := SherpaOnnxOfflineTextStreamGetOption(Stream, PAnsiChar(Key));
+  if Value = nil then
+    begin
+      Result := '';
+      Exit;
+    end;
+
+  Result := AnsiString(Value);
+end;
+
+function TSherpaOnnxOfflineMachineTranslation.GetResultAsJson(
+  Stream: Pointer): AnsiString;
+var
+  Text: PAnsiChar;
+begin
+  Text := SherpaOnnxOfflineMachineTranslationGetResultAsJson(Stream);
+  if Text = nil then
+    begin
+      Result := '';
+      Exit;
+    end;
+
+  Result := AnsiString(Text);
+  SherpaOnnxOfflineMachineTranslationFreeText(Text);
+end;
+
+function TSherpaOnnxOfflineMachineTranslation.GetResult(
+  Stream: Pointer): PSherpaOnnxOfflineTranslationResult;
+begin
+  Result := SherpaOnnxOfflineMachineTranslationGetResult(Stream);
+end;
+
+procedure TSherpaOnnxOfflineMachineTranslation.DestroyResult(
+  Result: PSherpaOnnxOfflineTranslationResult);
+begin
+  SherpaOnnxOfflineMachineTranslationDestroyResult(Result);
+end;
 
 type
   SherpaOnnxWave = record
