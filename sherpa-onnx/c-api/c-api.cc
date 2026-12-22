@@ -4649,6 +4649,24 @@ void SherpaOnnxOfflineTextStreamSetOption(
   stream->impl->SetOption(key, value);
 }
 
+int32_t SherpaOnnxOfflineTextStreamHasOption(
+    const SherpaOnnxOfflineTextStream *stream, const char *key) {
+  if (!stream || !stream->impl || !key) {
+    return 0;
+  }
+
+  return stream->impl->HasOption(key) ? 1 : 0;
+}
+
+const char *SherpaOnnxOfflineTextStreamGetOption(
+    const SherpaOnnxOfflineTextStream *stream, const char *key) {
+  if (!stream || !stream->impl || !key) {
+    return "";
+  }
+
+  return stream->impl->GetOption(key).c_str();
+}
+
 void SherpaOnnxOfflineMachineTranslationTranslateStream(
     const SherpaOnnxOfflineMachineTranslation *translator,
     const SherpaOnnxOfflineTextStream *stream,
@@ -4692,8 +4710,92 @@ const char *SherpaOnnxOfflineMachineTranslationGetResultAsJson(
   return CopyString(stream->impl->GetResult().AsJsonString());
 }
 
-void SherpaOnnxOfflineMachineTranslationFreeText(const char *text) {
+void SherpaOnnxOfflineMachineTranslationDestroyResult(
+    const SherpaOnnxOfflineTranslationResult *result) {
+  if (!result) {
+    return;
+  }
 
+  auto *mutable_result =
+      const_cast<SherpaOnnxOfflineTranslationResult *>(result);
+  auto *chunks = const_cast<SherpaOnnxOfflineTranslationChunkResult *>(
+      mutable_result->chunks);
+  for (int32_t i = 0; i < mutable_result->num_chunks; ++i) {
+    delete[] const_cast<char *>(chunks[i].source_text);
+    delete[] const_cast<char *>(chunks[i].text);
+    delete[] const_cast<int64_t *>(chunks[i].token_ids);
+    delete[] const_cast<char *>(chunks[i].finish_reason);
+  }
+
+  delete[] chunks;
+  delete[] const_cast<char *>(mutable_result->text);
+  delete[] const_cast<char *>(mutable_result->source_language);
+  delete[] const_cast<char *>(mutable_result->target_language);
+  delete[] const_cast<char *>(mutable_result->error);
+  delete mutable_result;
+}
+
+const SherpaOnnxOfflineTranslationResult *
+SherpaOnnxOfflineMachineTranslationGetResult(
+    const SherpaOnnxOfflineTextStream *stream) {
+  if (!stream || !stream->impl) {
+    return nullptr;
+  }
+
+  auto *ans = new SherpaOnnxOfflineTranslationResult{};
+  try {
+    const auto &result = stream->impl->GetResult();
+    const auto &source_text = stream->impl->GetSourceText();
+
+    ans->text = CopyString(result.text);
+    ans->source_language = CopyString(result.source_language);
+    ans->target_language = CopyString(result.target_language);
+    ans->input_tokens = result.input_tokens;
+    ans->generated_tokens = result.generated_tokens;
+    ans->complete = result.complete;
+    ans->cancelled = result.cancelled;
+    ans->error = CopyString(result.error);
+    auto *chunks =
+        new SherpaOnnxOfflineTranslationChunkResult[result.chunks.size()]{};
+    ans->chunks = chunks;
+    ans->num_chunks = static_cast<int32_t>(result.chunks.size());
+    for (int32_t i = 0; i < ans->num_chunks; ++i) {
+      const auto &src = result.chunks[i];
+      auto &dst = chunks[i];
+      dst.source_begin = src.source_begin;
+      dst.source_end = src.source_end;
+      const auto begin = static_cast<size_t>(src.source_begin);
+      const auto length =
+          static_cast<size_t>(src.source_end - src.source_begin);
+      dst.source_text =
+          begin <= source_text.size() && length <= source_text.size() - begin
+              ? CopyString(source_text.substr(begin, length))
+              : CopyString("");
+      dst.text = CopyString(src.text);
+      dst.input_tokens = src.input_tokens;
+      dst.generated_tokens = src.generated_tokens;
+      dst.finish_reason = CopyString(src.finish_reason);
+      dst.num_token_ids = static_cast<int32_t>(src.token_ids.size());
+      if (!src.token_ids.empty()) {
+        auto *token_ids = new int64_t[src.token_ids.size()];
+        std::copy(src.token_ids.begin(), src.token_ids.end(), token_ids);
+        dst.token_ids = token_ids;
+      }
+    }
+  } catch (const std::exception &e) {
+    SHERPA_ONNX_LOGE("Failed to copy machine translation result: %s", e.what());
+    SherpaOnnxOfflineMachineTranslationDestroyResult(ans);
+    return nullptr;
+  } catch (...) {
+    SHERPA_ONNX_LOGE("Failed to copy machine translation result");
+    SherpaOnnxOfflineMachineTranslationDestroyResult(ans);
+    return nullptr;
+  }
+
+  return ans;
+}
+
+void SherpaOnnxOfflineMachineTranslationFreeText(const char *text) {
   delete[] text;
 }
 
