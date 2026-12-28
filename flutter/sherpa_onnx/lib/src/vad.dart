@@ -150,8 +150,8 @@ class CircularBuffer {
 /// Create one [OnlineStream] per audio source with [createStream]. Feed chunks
 /// through the stream, process each ready window, and drain its queue after
 /// each [process] call. [flush] finalizes trailing speech; drain again afterward.
-/// Free streams before their detector. Omitting the optional stream arguments
-/// selects the legacy detector-level queue for backward compatibility.
+/// Free streams before their detector. Omitting an optional stream argument
+/// uses a lazily created default stream owned by this detector.
 class VoiceActivityDetector {
   VoiceActivityDetector.fromPtr({required this.ptr, required this.config});
 
@@ -224,171 +224,95 @@ class VoiceActivityDetector {
     if (ptr == nullptr) {
       return;
     }
+    _defaultStream?.free();
+    _defaultStream = null;
     SherpaOnnxBindings.destroyVoiceActivityDetector?.call(ptr);
     ptr = nullptr;
   }
 
   void acceptWaveform(Float32List samples) {
-    if (SherpaOnnxBindings.voiceActivityDetectorAcceptWaveform == null) {
-      throw Exception("Please initialize sherpa-onnx first");
-    }
-
     if (ptr == nullptr) {
       return;
     }
 
-    final n = samples.length;
-    final Pointer<Float> p = calloc<Float>(n);
-
-    final pList = p.asTypedList(n);
-    pList.setAll(0, samples);
-
-    SherpaOnnxBindings.voiceActivityDetectorAcceptWaveform?.call(ptr, p, n);
-
-    calloc.free(p);
+    final stream = _getStream();
+    final rate = sampleRate;
+    final chunkSize = rate ~/ 5;
+    final step = chunkSize > 0 ? chunkSize : 1;
+    for (var start = 0; start < samples.length; start += step) {
+      final end =
+          (start + step < samples.length) ? start + step : samples.length;
+      stream.acceptWaveform(
+        samples: Float32List.sublistView(samples, start, end),
+        sampleRate: rate,
+      );
+      while (isReady(stream)) {
+        process(stream);
+      }
+    }
   }
 
   bool isEmpty([OnlineStream? stream]) {
-    if (stream != null) {
-      return SherpaOnnxBindings.voiceActivityDetectorEmptyWithStream!
-              .call(ptr, stream.ptr) ==
-          1;
-    }
-
-    if (SherpaOnnxBindings.voiceActivityDetectorEmpty == null) {
-      throw Exception("Please initialize sherpa-onnx first");
-    }
-
     if (ptr == nullptr) {
       return true;
     }
 
-    final int empty =
-        SherpaOnnxBindings.voiceActivityDetectorEmpty?.call(ptr) ?? 0;
-
-    return empty == 1;
+    return SherpaOnnxBindings.voiceActivityDetectorEmptyWithStream!
+            .call(ptr, _getStream(stream).ptr) ==
+        1;
   }
 
   bool isDetected([OnlineStream? stream]) {
-    if (stream != null) {
-      return SherpaOnnxBindings.voiceActivityDetectorDetectedWithStream!
-              .call(ptr, stream.ptr) ==
-          1;
-    }
-
-    if (SherpaOnnxBindings.voiceActivityDetectorDetected == null) {
-      throw Exception("Please initialize sherpa-onnx first");
-    }
-
     if (ptr == nullptr) {
       return false;
     }
 
-    final int detected =
-        SherpaOnnxBindings.voiceActivityDetectorDetected?.call(ptr) ?? 0;
-
-    return detected == 1;
+    return SherpaOnnxBindings.voiceActivityDetectorDetectedWithStream!
+            .call(ptr, _getStream(stream).ptr) ==
+        1;
   }
 
   void pop([OnlineStream? stream]) {
-    if (stream != null) {
-      SherpaOnnxBindings.voiceActivityDetectorPopWithStream!
-          .call(ptr, stream.ptr);
-      return;
-    }
-
-    if (SherpaOnnxBindings.voiceActivityDetectorPop == null) {
-      throw Exception("Please initialize sherpa-onnx first");
-    }
-
     if (ptr == nullptr) {
       return;
     }
-    SherpaOnnxBindings.voiceActivityDetectorPop?.call(ptr);
+    SherpaOnnxBindings.voiceActivityDetectorPopWithStream!
+        .call(ptr, _getStream(stream).ptr);
   }
 
   void clear([OnlineStream? stream]) {
-    if (stream != null) {
-      SherpaOnnxBindings.voiceActivityDetectorClearWithStream!
-          .call(ptr, stream.ptr);
-      return;
-    }
-
-    if (SherpaOnnxBindings.voiceActivityDetectorClear == null) {
-      throw Exception("Please initialize sherpa-onnx first");
-    }
-
     if (ptr == nullptr) {
       return;
     }
-    SherpaOnnxBindings.voiceActivityDetectorClear?.call(ptr);
+    SherpaOnnxBindings.voiceActivityDetectorClearWithStream!
+        .call(ptr, _getStream(stream).ptr);
   }
 
   SpeechSegment front([OnlineStream? stream]) {
-    if (stream != null) {
-      return _copySegment(SherpaOnnxBindings
-          .voiceActivityDetectorFrontWithStream!
-          .call(ptr, stream.ptr));
-    }
-
-    if (SherpaOnnxBindings.voiceActivityDetectorFront == null) {
-      throw Exception("Please initialize sherpa-onnx first");
-    }
-
     if (ptr == nullptr) {
       return SpeechSegment(samples: Float32List(0), start: 0);
     }
 
-    final Pointer<SherpaOnnxSpeechSegment> segment =
-        SherpaOnnxBindings.voiceActivityDetectorFront?.call(ptr) ?? nullptr;
-    if (segment == nullptr) {
-      return SpeechSegment(samples: Float32List(0), start: 0);
-    }
-
-    final sampleList = segment.ref.samples.asTypedList(segment.ref.n);
-    final start = segment.ref.start;
-
-    final samples = Float32List.fromList(sampleList);
-
-    SherpaOnnxBindings.destroySpeechSegment?.call(segment);
-
-    return SpeechSegment(samples: samples, start: start);
+    return _copySegment(SherpaOnnxBindings.voiceActivityDetectorFrontWithStream!
+        .call(ptr, _getStream(stream).ptr));
   }
 
   void reset([OnlineStream? stream]) {
-    if (stream != null) {
-      SherpaOnnxBindings.voiceActivityDetectorResetWithStream!
-          .call(ptr, stream.ptr);
-      return;
-    }
-
-    if (SherpaOnnxBindings.voiceActivityDetectorReset == null) {
-      throw Exception("Please initialize sherpa-onnx first");
-    }
-
     if (ptr == nullptr) {
       return;
     }
-    SherpaOnnxBindings.voiceActivityDetectorReset?.call(ptr);
+    SherpaOnnxBindings.voiceActivityDetectorResetWithStream!
+        .call(ptr, _getStream(stream).ptr);
   }
 
   /// Finish input and finalize trailing speech. Drain the queue afterward even
   /// when [isReady] returns false. Call [reset] before accepting another input.
   void flush([OnlineStream? stream]) {
-    if (stream != null) {
-      SherpaOnnxBindings.voiceActivityDetectorFlushWithStream!
-          .call(ptr, stream.ptr);
-      return;
-    }
-
-    if (SherpaOnnxBindings.voiceActivityDetectorFlush == null) {
-      throw Exception("Please initialize sherpa-onnx first");
-    }
-
     if (ptr == nullptr) {
       return;
     }
-    SherpaOnnxBindings.voiceActivityDetectorFlush?.call(ptr);
+    SherpaOnnxBindings.voiceActivityDetectorFlushWithStream!
+        .call(ptr, _getStream(stream).ptr);
   }
 
   /// Model sample rate, read from the loaded model.
@@ -405,6 +329,13 @@ class VoiceActivityDetector {
     return OnlineStream(ptr: p);
   }
 
+  OnlineStream _getStream([OnlineStream? stream]) {
+    if (stream != null) {
+      return stream;
+    }
+    return _defaultStream ??= createStream();
+  }
+
   bool isReady(OnlineStream stream) =>
       SherpaOnnxBindings.voiceActivityDetectorIsReady!.call(ptr, stream.ptr) ==
       1;
@@ -417,9 +348,9 @@ class VoiceActivityDetector {
   }
 
   /// Copy the ongoing segment, independently of the completed-segment queue.
-  SpeechSegment currentSegment(OnlineStream stream) => _copySegment(
+  SpeechSegment currentSegment([OnlineStream? stream]) => _copySegment(
       SherpaOnnxBindings.voiceActivityDetectorCurrentSegmentWithStream!
-          .call(ptr, stream.ptr));
+          .call(ptr, _getStream(stream).ptr));
 
   SpeechSegment _copySegment(Pointer<SherpaOnnxSpeechSegment> p) {
     if (p == nullptr) {
@@ -434,4 +365,5 @@ class VoiceActivityDetector {
 
   Pointer<SherpaOnnxVoiceActivityDetector> ptr;
   final VadModelConfig config;
+  OnlineStream? _defaultStream;
 }

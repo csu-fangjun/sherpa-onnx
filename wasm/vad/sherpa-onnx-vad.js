@@ -429,7 +429,7 @@ class Vad {
   }
 
   currentSegment(stream) {
-    if (!stream) throw new Error('currentSegment() requires a VAD stream');
+    stream = stream || this._getDefaultStream();
     const h =
         this.Module._SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStream(
             this.handle, stream.handle);

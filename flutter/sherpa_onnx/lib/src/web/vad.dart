@@ -276,10 +276,12 @@ class VoiceActivityDetector {
     return SpeechSegment(samples: Float32List.fromList(samples), start: start);
   }
 
-  SpeechSegment currentSegment(OnlineStream stream) {
+  SpeechSegment currentSegment([OnlineStream? stream]) {
     final handle = ptr as JSObject;
     final fn = handle.getProperty('currentSegment'.toJS) as JSFunction?;
-    final result = fn?.callAsFunction(handle, stream.ptr);
+    final result = stream == null
+        ? fn?.callAsFunction(handle)
+        : fn?.callAsFunction(handle, stream.ptr);
     if (result == null) {
       return SpeechSegment(samples: Float32List(0), start: 0);
     }

@@ -1783,64 +1783,6 @@ typedef SherpaOnnxDestroyVoiceActivityDetectorNative =
 typedef SherpaOnnxDestroyVoiceActivityDetector =
     void Function(Pointer<SherpaOnnxVoiceActivityDetector>);
 
-typedef SherpaOnnxVoiceActivityDetectorAcceptWaveformNative =
-    Void Function(
-      Pointer<SherpaOnnxVoiceActivityDetector>,
-      Pointer<Float>,
-      Int32,
-    );
-
-typedef SherpaOnnxVoiceActivityDetectorAcceptWaveform =
-    void Function(
-      Pointer<SherpaOnnxVoiceActivityDetector>,
-      Pointer<Float>,
-      int,
-    );
-
-typedef SherpaOnnxVoiceActivityDetectorEmptyNative =
-    Int32 Function(Pointer<SherpaOnnxVoiceActivityDetector>);
-
-typedef SherpaOnnxVoiceActivityDetectorEmpty =
-    int Function(Pointer<SherpaOnnxVoiceActivityDetector>);
-
-typedef SherpaOnnxVoiceActivityDetectorDetectedNative =
-    Int32 Function(Pointer<SherpaOnnxVoiceActivityDetector>);
-
-typedef SherpaOnnxVoiceActivityDetectorDetected =
-    int Function(Pointer<SherpaOnnxVoiceActivityDetector>);
-
-typedef SherpaOnnxVoiceActivityDetectorPopNative =
-    Void Function(Pointer<SherpaOnnxVoiceActivityDetector>);
-
-typedef SherpaOnnxVoiceActivityDetectorPop =
-    void Function(Pointer<SherpaOnnxVoiceActivityDetector>);
-
-typedef SherpaOnnxVoiceActivityDetectorClearNative =
-    Void Function(Pointer<SherpaOnnxVoiceActivityDetector>);
-
-typedef SherpaOnnxVoiceActivityDetectorClear =
-    void Function(Pointer<SherpaOnnxVoiceActivityDetector>);
-
-typedef SherpaOnnxVoiceActivityDetectorResetNative =
-    Void Function(Pointer<SherpaOnnxVoiceActivityDetector>);
-
-typedef SherpaOnnxVoiceActivityDetectorReset =
-    void Function(Pointer<SherpaOnnxVoiceActivityDetector>);
-
-typedef SherpaOnnxVoiceActivityDetectorFlushNative =
-    Void Function(Pointer<SherpaOnnxVoiceActivityDetector>);
-
-typedef SherpaOnnxVoiceActivityDetectorFlush =
-    void Function(Pointer<SherpaOnnxVoiceActivityDetector>);
-
-typedef SherpaOnnxVoiceActivityDetectorFrontNative =
-    Pointer<SherpaOnnxSpeechSegment> Function(
-      Pointer<SherpaOnnxVoiceActivityDetector>,
-    );
-
-typedef SherpaOnnxVoiceActivityDetectorFront =
-    SherpaOnnxVoiceActivityDetectorFrontNative;
-
 typedef SherpaOnnxDestroySpeechSegmentNative =
     Void Function(Pointer<SherpaOnnxSpeechSegment>);
 
@@ -2299,22 +2241,7 @@ class SherpaOnnxBindings {
 
   static SherpaOnnxDestroyVoiceActivityDetector? destroyVoiceActivityDetector;
 
-  static SherpaOnnxVoiceActivityDetectorAcceptWaveform?
-  voiceActivityDetectorAcceptWaveform;
-
-  static SherpaOnnxVoiceActivityDetectorEmpty? voiceActivityDetectorEmpty;
-
-  static SherpaOnnxVoiceActivityDetectorDetected? voiceActivityDetectorDetected;
-
-  static SherpaOnnxVoiceActivityDetectorPop? voiceActivityDetectorPop;
-
-  static SherpaOnnxVoiceActivityDetectorClear? voiceActivityDetectorClear;
-
-  static SherpaOnnxVoiceActivityDetectorFront? voiceActivityDetectorFront;
-
   static SherpaOnnxDestroySpeechSegment? destroySpeechSegment;
-
-  static SherpaOnnxVoiceActivityDetectorReset? voiceActivityDetectorReset;
 
   static SherpaOnnxVoiceActivityDetectorSampleRate? voiceActivityDetectorSampleRate;
   static SherpaOnnxVoiceActivityDetectorCreateStream? voiceActivityDetectorCreateStream;
@@ -2328,8 +2255,6 @@ class SherpaOnnxBindings {
   static SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStream? voiceActivityDetectorCurrentSegmentWithStream;
   static SherpaOnnxVoiceActivityDetectorResetWithStream? voiceActivityDetectorResetWithStream;
   static SherpaOnnxVoiceActivityDetectorFlushWithStream? voiceActivityDetectorFlushWithStream;
-
-  static SherpaOnnxVoiceActivityDetectorFlush? voiceActivityDetectorFlush;
 
   static SherpaOnnxCreateCircularBuffer? createCircularBuffer;
 
@@ -2998,51 +2923,9 @@ class SherpaOnnxBindings {
         )
         .asFunction();
 
-    voiceActivityDetectorAcceptWaveform ??= dynamicLibrary
-        .lookup<
-          NativeFunction<SherpaOnnxVoiceActivityDetectorAcceptWaveformNative>
-        >('SherpaOnnxVoiceActivityDetectorAcceptWaveform')
-        .asFunction();
-
-    voiceActivityDetectorEmpty ??= dynamicLibrary
-        .lookup<NativeFunction<SherpaOnnxVoiceActivityDetectorEmptyNative>>(
-          'SherpaOnnxVoiceActivityDetectorEmpty',
-        )
-        .asFunction();
-
-    voiceActivityDetectorDetected ??= dynamicLibrary
-        .lookup<NativeFunction<SherpaOnnxVoiceActivityDetectorDetectedNative>>(
-          'SherpaOnnxVoiceActivityDetectorDetected',
-        )
-        .asFunction();
-
-    voiceActivityDetectorPop ??= dynamicLibrary
-        .lookup<NativeFunction<SherpaOnnxVoiceActivityDetectorPopNative>>(
-          'SherpaOnnxVoiceActivityDetectorPop',
-        )
-        .asFunction();
-
-    voiceActivityDetectorClear ??= dynamicLibrary
-        .lookup<NativeFunction<SherpaOnnxVoiceActivityDetectorClearNative>>(
-          'SherpaOnnxVoiceActivityDetectorClear',
-        )
-        .asFunction();
-
-    voiceActivityDetectorFront ??= dynamicLibrary
-        .lookup<NativeFunction<SherpaOnnxVoiceActivityDetectorFrontNative>>(
-          'SherpaOnnxVoiceActivityDetectorFront',
-        )
-        .asFunction();
-
     destroySpeechSegment ??= dynamicLibrary
         .lookup<NativeFunction<SherpaOnnxDestroySpeechSegmentNative>>(
           'SherpaOnnxDestroySpeechSegment',
-        )
-        .asFunction();
-
-    voiceActivityDetectorReset ??= dynamicLibrary
-        .lookup<NativeFunction<SherpaOnnxVoiceActivityDetectorResetNative>>(
-          'SherpaOnnxVoiceActivityDetectorReset',
         )
         .asFunction();
 
@@ -3058,12 +2941,6 @@ class SherpaOnnxBindings {
     voiceActivityDetectorCurrentSegmentWithStream ??= dynamicLibrary.lookupFunction<SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStreamNative, SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStream>('SherpaOnnxVoiceActivityDetectorCurrentSegmentWithStream');
     voiceActivityDetectorResetWithStream ??= dynamicLibrary.lookupFunction<SherpaOnnxVoiceActivityDetectorResetWithStreamNative, SherpaOnnxVoiceActivityDetectorResetWithStream>('SherpaOnnxVoiceActivityDetectorResetWithStream');
     voiceActivityDetectorFlushWithStream ??= dynamicLibrary.lookupFunction<SherpaOnnxVoiceActivityDetectorFlushWithStreamNative, SherpaOnnxVoiceActivityDetectorFlushWithStream>('SherpaOnnxVoiceActivityDetectorFlushWithStream');
-
-    voiceActivityDetectorFlush ??= dynamicLibrary
-        .lookup<NativeFunction<SherpaOnnxVoiceActivityDetectorFlushNative>>(
-          'SherpaOnnxVoiceActivityDetectorFlush',
-        )
-        .asFunction();
 
     createCircularBuffer ??= dynamicLibrary
         .lookup<NativeFunction<SherpaOnnxCreateCircularBufferNative>>(
